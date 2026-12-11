@@ -1,0 +1,50 @@
+cabal-version:      3.0
+name:               volleyball-rotation
+version:            0.1.0.0
+synopsis:           Volleyball rotation and overlap checker: Haskell rules, browser court
+license:            NONE
+build-type:         Simple
+extra-doc-files:    README.md
+
+common shared
+    default-language: Haskell2010
+    ghc-options:      -Wall
+
+-- The rules. No dependencies beyond base, on purpose.
+library
+    import:           shared
+    exposed-modules:  Rotation
+    hs-source-dirs:   src
+    build-depends:    base >=4.18 && <5
+
+-- The web server (Scotty + aeson). Run from the project root so it can
+-- find static/index.html and src/Rotation.hs.
+executable volleyball-rotation
+    import:           shared
+    main-is:          Main.hs
+    hs-source-dirs:   app
+    -- Warp (the server under Scotty) needs GHC's threaded runtime.
+    ghc-options:      -threaded -rtsopts
+    build-depends:    base
+                    , volleyball-rotation
+                    , scotty >=0.20
+                    , aeson >=2.0
+                    , http-types
+
+-- test/Spec.hs is the entry point (-main-is Spec) so that it can import the
+-- server's Main module and run hspec-wai against the real routes.
+test-suite spec
+    import:           shared
+    type:             exitcode-stdio-1.0
+    main-is:          Spec.hs
+    hs-source-dirs:   test app
+    other-modules:    Main
+    ghc-options:      -main-is Spec
+    build-depends:    base
+                    , volleyball-rotation
+                    , scotty >=0.20
+                    , aeson >=2.0
+                    , http-types
+                    , hspec
+                    , hspec-wai
+                    , wai-extra

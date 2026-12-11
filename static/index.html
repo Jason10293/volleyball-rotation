@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Volleyball rotation checker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* THEME: Mercury-inspired (see DESIGN.md). Calm fintech: near-black hero, periwinkle
+   primary, pill buttons, hairline borders, no shadows, lots of air.
+   COLOUR: #171721 chrome, #5266EB primary, #EDEDF3 light text, slate/ice court,
+   soft coral for faults. TYPE: Instrument Sans throughout (500 headings), JetBrains Mono for code only, JetBrains Mono.
+   LAYOUT: court left, controls and GHCi right; stacks under 860px; full Haskell source below. */
+:root{color-scheme:light dark;
+ --bg:light-dark(#fbfcfd,#101017);--ink:light-dark(#171721,#ededf3);--mute:light-dark(#6b6e80,#9a9cb0);
+ --chrome:#171721;--onchrome:#ededf3;--onchrome-mute:#a3a5b8;--hair:rgba(237,237,243,.14);
+ --primary:#5266eb;--primary-soft:#ebf0fa;
+ --zone:#1e1f2b;--court-a:#3a3f55;--court-b:#59627e;
+ --fault:#f0626a;--card:light-dark(#f4f5f9,#191a24);--line:light-dark(#e2e3ed,#2a2b38)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 "Instrument Sans",system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+h1,h2{font-family:"Instrument Sans",system-ui,sans-serif;font-weight:500;letter-spacing:-.025em;line-height:1.08;text-wrap:balance;margin:0}
+.band{padding:clamp(36px,5vw,80px) max(5vw,16px)}
+.wrap{max-width:1200px;margin:0 auto}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere;font-family:"JetBrains Mono",monospace;font-size:.9em}
+button{font:inherit;cursor:pointer}
+button:focus-visible{outline:2px solid var(--primary);outline-offset:3px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+.hero{background:
+  radial-gradient(60% 50% at 85% 0%,rgba(82,102,235,.22),transparent 70%),
+  radial-gradient(50% 45% at 10% 100%,rgba(196,216,228,.10),transparent 70%),
+  var(--chrome);color:var(--onchrome)}
+.hero h1{font-size:clamp(34px,5vw,60px)}
+.lede{margin:14px 0 0;max-width:60ch;color:var(--onchrome-mute);font-size:16px}
+.lede code{color:var(--onchrome)}
+.grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:clamp(24px,3.5vw,48px);margin-top:36px;align-items:start}
+@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
+#court{width:100%;aspect-ratio:12.2/13.4;max-height:80vh;display:block;touch-action:none;user-select:none;border-radius:14px;border:1px solid var(--hair)}
+#court .ok{stroke:#fff;stroke-width:.04;stroke-dasharray:.16 .14;opacity:.45}
+#court .no{stroke:var(--fault);stroke-width:.14;stroke-linecap:round}
+.p{cursor:grab}.p circle{fill:#fff;stroke:rgba(23,23,33,.25);stroke-width:.04}
+.p.set circle{fill:var(--primary);stroke:#fff;stroke-width:.05}.p.set .r{fill:#fff}
+.p.hot circle{stroke:var(--fault);stroke-width:.14}
+.p.ex circle{stroke-dasharray:.2 .12;stroke:#fff;stroke-width:.07;fill-opacity:.85}
+.p .r{font:600 .36px "Instrument Sans",sans-serif;text-anchor:middle;fill:#171721;letter-spacing:-.01em}
+.p .z{font:600 .24px "Instrument Sans",sans-serif;text-anchor:start;fill:#ededf3;opacity:.9}
+.lab{font:500 .26px "Instrument Sans",sans-serif;fill:#ededf3;opacity:.6;letter-spacing:.02em}
+.panel{display:grid;gap:18px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.btn{min-height:44px;padding:9px 18px;border-radius:999px;border:1px solid var(--hair);background:rgba(237,237,243,.04);color:var(--onchrome);font-weight:500}
+.btn:hover{background:rgba(237,237,243,.10);border-color:rgba(237,237,243,.28)}
+.btn.solid{background:var(--primary);color:#fff;border-color:var(--primary)}
+.btn.solid:hover{background:#4558d9;border-color:#4558d9}
+.btn,.seg button{display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.btn:active,.seg button:active{transform:scale(.97)}
+.btn,.seg button{transition:background .15s,border-color .15s,color .15s,transform .12s cubic-bezier(.2,.8,.2,1)}
+.ico{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+@media(max-width:520px){.row.actions{flex-wrap:nowrap}.row.actions .btn{flex:1 1 auto;white-space:nowrap;padding-inline:12px;font-size:14px;gap:6px}}
+.courtwrap{position:relative}
+.chip{position:absolute;bottom:14px;right:14px;display:none;font:600 13px/1 "Instrument Sans",sans-serif;padding:7px 12px;border-radius:999px;background:var(--primary-soft);color:var(--primary);pointer-events:none}
+.chip.bad{background:var(--fault);color:#fff}
+.chip.wait{background:rgba(237,237,243,.1);color:var(--onchrome-mute)}
+.chip.down{background:#f5d88a;color:#171721}
+@media(max-width:860px){.chip{display:block}}
+::selection{background:rgba(82,102,235,.35);color:inherit}
+.ghci{scrollbar-color:rgba(237,237,243,.2) transparent;scrollbar-width:thin}
+#rotno{font-variant-numeric:tabular-nums}
+.seg{display:inline-flex;padding:3px;gap:2px;border:1px solid var(--hair);border-radius:999px;background:rgba(237,237,243,.04)}
+.seg button{min-height:38px;padding:6px 16px;border:0;border-radius:999px;background:transparent;color:var(--onchrome-mute);font-weight:500}
+.seg button[aria-pressed=true]{background:var(--onchrome);color:var(--chrome)}
+.small{font-size:13.5px;color:var(--onchrome-mute)}
+.verdict{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding-top:18px;border-top:1px solid var(--hair)}
+.badge{font:500 clamp(26px,3.4vw,36px)/1 "Instrument Sans",sans-serif;letter-spacing:-.02em;padding:9px 18px;border-radius:999px;background:var(--primary-soft);color:var(--primary)}
+.badge.bad{background:var(--fault);color:#fff}
+.badge.wait{background:transparent;color:var(--onchrome-mute);border:1px dashed var(--hair)}
+.badge.down{background:#f5d88a;color:#171721}
+#why{margin:0;padding:0;list-style:none}
+#why li{padding:9px 0;border-bottom:1px solid var(--hair);font-size:14.5px}
+#why li:last-child{border-bottom:0}
+#why li.err{padding:10px 14px;border-radius:10px;background:rgba(245,216,138,.08);border:1px solid rgba(245,216,138,.5);color:var(--onchrome)}
+.ghci{background:#0f1018;color:#d4d6e4;border:1px solid var(--hair);border-radius:12px;padding:14px 16px;font:13px/1.65 "JetBrains Mono",monospace;margin:0;white-space:pre}
+.ghci .q{color:#8f9cf5}.ghci .e{color:#f7959a}.ghci .g{color:#a8d8c4}
+
+.src{background:var(--bg)}
+.src h2{font-size:clamp(28px,3.4vw,44px)}
+.src p{max-width:66ch;color:var(--mute)}
+.code{position:relative;background:var(--card);border:1px solid var(--line);border-radius:14px;margin-top:22px}
+.code pre{margin:0;padding:22px;font:13.5px/1.7 "JetBrains Mono",monospace}
+.code .c{color:var(--mute)}.code .k{color:var(--primary);font-weight:600}
+#copy{position:absolute;top:12px;right:12px;min-height:40px;padding:7px 16px;border-radius:999px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-weight:500}
+#copy:hover{border-color:var(--primary);color:var(--primary)}
+</style>
+</head>
+<body>
+
+<section class="band hero">
+ <div class="wrap">
+  <h1>Rotation and overlap checker, in Haskell</h1>
+  <p class="lede">Drag players to set a formation, rotate the lineup, and see what <code>problems</code> returns. The rule is that at the serve, each front-row player must be closer to the net than the player behind them, and players in the same row must stay in left-to-right order.</p>
+  <div class="grid">
+   <div class="courtwrap">
+   <span class="chip wait" id="chip" aria-hidden="true">…</span>
+   <svg id="court"viewBox="-1.6 -1.6 12.2 13.4" role="img" aria-label="Top-down volleyball court with six draggable players">
+    <defs>
+     <linearGradient id="courtfill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="var(--court-a)"/><stop offset="1" stop-color="var(--court-b)"/>
+     </linearGradient>
+     <radialGradient id="zoneglow" cx=".5" cy="0" r=".9">
+      <stop offset="0" stop-color="#5266eb" stop-opacity=".18"/><stop offset="1" stop-color="#5266eb" stop-opacity="0"/>
+     </radialGradient>
+    </defs>
+    <rect x="-1.6" y="-1.6" width="12.2" height="13.4" fill="var(--zone)"/>
+    <rect x="-1.6" y="-1.6" width="12.2" height="13.4" fill="url(#zoneglow)"/>
+    <rect x="0" y="0" width="9" height="9" fill="url(#courtfill)" stroke="#fff" stroke-opacity=".85" stroke-width=".05"/>
+    <line x1="0" y1="3" x2="9" y2="3" stroke="#fff" stroke-opacity=".7" stroke-width=".04"/>
+    <rect x="-.6" y="-.14" width="10.2" height=".14" rx=".07" fill="#ededf3"/>
+    <circle cx="-.6" cy="-.08" r=".14" fill="#fff"/><circle cx="9.6" cy="-.08" r=".14" fill="#fff"/>
+    <text class="lab" x="4.5" y="-.5" text-anchor="middle">Net</text>
+    <text class="lab" x="9.15" y="3.09">Attack line</text>
+    <text class="lab" x="4.5" y="9.45" text-anchor="middle">End line</text>
+    <text class="lab" x="0" y="9.45">Left</text><text class="lab" x="9" y="9.45" text-anchor="end">Right</text>
+    <g id="layer"></g>
+   </svg>
+   </div>
+   <div class="panel">
+    <div class="row actions">
+     <button class="btn solid" id="rot"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M13 8a5 5 0 1 1-1.46-3.54"/><path d="M13 2.5v3h-3"/></svg>Rotate</button>
+     <button class="btn" id="back"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8a5 5 0 1 0 1.46-3.54"/><path d="M3 2.5v3h3"/></svg>Rotate back</button>
+     <button class="btn" id="reset">Reset spots</button>
+    </div>
+    <div class="row">
+     <div class="seg" role="group" aria-label="Team">
+      <button id="recv" aria-pressed="true">Receiving</button><button id="serv" aria-pressed="false">Serving</button>
+     </div>
+     <span class="small" id="rotno"></span>
+    </div>
+    <div class="row">
+     <span class="small">Presets:</span>
+     <button class="btn" data-p="hide">Hide-the-setter receive</button>
+     <button class="btn" data-p="bad">Illegal stack</button>
+    </div>
+    <div class="verdict"><span class="badge wait" id="badge">…</span><span id="count" class="small"></span></div>
+    <ul id="why"></ul>
+    <pre class="ghci" id="ghci" aria-live="polite"></pre>
+    <p class="small" style="margin:0">Sample 5-1 lineup: S setter, OH outsides, MB middles, OPP opposite. Positions are player centres in metres. Every verdict above comes from the Haskell server.</p>
+   </div>
+  </div>
+ </div>
+</section>
+
+<section class="band src">
+ <div class="wrap">
+  <h2>The module behind it</h2>
+  <p>Written the way you would in a first Haskell course: a player is a tuple, a lineup is a list, rotating is <code>map</code>, and the overlap check tests each pair of zones in turn with guards. The page above sends every rotate and check to a small Scotty server that runs exactly this file, <code>src/Rotation.hs</code>.</p>
+  <div class="code">
+   <button id="copy">Copy</button>
+<pre id="hs"><code>Loading src/Rotation.hs…</code></pre>
+  </div>
+ </div>
+</section>
+
+<script>
+{
+// ---- Data only. All rules (rotation, overlap) live in Haskell. ----
+const Z=[1,2,3,4,5,6];
+const NAMES={S:'Setter',OH1:'Outside 1',MB1:'Middle 1',OPP:'Opposite',OH2:'Outside 2',MB2:'Middle 2'};
+const BASE=[['S','Z1'],['OH1','Z2'],['MB1','Z3'],['OPP','Z4'],['OH2','Z5'],['MB2','Z6']];
+const SPOT={1:[7.5,6.2],2:[7.5,1.6],3:[4.5,1.6],4:[1.5,1.6],5:[1.5,6.2],6:[4.5,6.2]};
+const SERVE=[7.6,9.9];
+const PRESETS={
+  hide:{4:[0.9,1.0],3:[4.9,0.8],2:[8.0,0.9],1:[8.5,2.2],5:[1.8,6.4],6:[5.0,6.8]},
+  bad:{4:[5.2,1.2],3:[4.0,1.0],2:[7.2,6.6],1:[8.4,6.0],5:[1.6,6.0],6:[4.6,5.8]}
+};
+// Which pairs to draw guide lines between. Drawing only: whether a line is
+// red comes from the server's `problems`.
+const GUIDES=[[4,5],[3,6],[2,1],[4,3],[3,2],[5,6],[6,1]];
+
+let players=BASE.map(p=>[...p]);   // last lineup returned by /api/rotate
+let rot=0, wantRot=0;              // side-outs shown / side-outs requested
+let serving=false, pos={};
+let result=null;                   // last /api/check response (+ the serving flag it was sent with)
+let checkErr=null, rotErr=null;
+
+const $=id=>document.getElementById(id);
+const svg=$('court'), layer=$('layer');
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const zn=s=>+String(s).slice(1);   // "Z4" -> 4
+
+// ---- Talking to Haskell ----
+async function api(path,body){
+  let res;
+  try{
+    res=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  }catch(e){
+    throw new Error(`Can't reach the Haskell server. Is "cabal run" still going on ${location.host||'localhost:3000'}?`);
+  }
+  let data=null;try{data=await res.json();}catch(e){}
+  if(!res.ok)throw new Error(`Server said ${res.status}: ${data&&data.error?data.error:res.statusText}`);
+  return data;
+}
+
+// Rotation: always ask for rotateTimes n on the base lineup, so the GHCi
+// line shows exactly the call that was made.
+let rotSeq=0;
+async function rotateTo(n){
+  wantRot=((n%6)+6)%6;
+  const id=++rotSeq, target=wantRot;
+  try{
+    const r=await api('/api/rotate',{players:BASE,times:target});
+    if(id!==rotSeq)return;
+    players=r.players;rot=target;rotErr=null;
+    resetSpots();
+  }catch(e){
+    if(id!==rotSeq)return;
+    rotErr=e.message;wantRot=rot;
+  }
+  draw();requestCheck();
+}
+
+// Checking: at most one request per animation frame; out-of-date answers
+// (older than the newest one already shown) are dropped.
+let seq=0, applied=0, frame=0;
+function requestCheck(){
+  if(frame)return;
+  frame=requestAnimationFrame(()=>{frame=0;sendCheck();});
+}
+async function sendCheck(){
+  const id=++seq, sv=serving;
+  const body={serving:sv,spots:Z.map(z=>({zone:'Z'+z,across:+pos[z][0].toFixed(3),fromNet:+pos[z][1].toFixed(3)}))};
+  try{
+    const r=await api('/api/check',body);
+    if(id<=applied)return;
+    applied=id;result={...r,serving:sv};checkErr=null;
+  }catch(e){
+    if(id<=applied)return;
+    applied=id;result=null;checkErr=e.message;
+  }
+  draw();
+}
+
+// ---- Drawing ----
+function zoneOf(name){const p=players.find(p=>p[0]===name);return p?zn(p[1]):0;}
+function nameIn(z){const p=players.find(p=>zn(p[1])===z);return p?p[0]:'?';}
+function who(zs){const z=zn(zs);return `${NAMES[nameIn(z)]||nameIn(z)} (Z${z})`;}
+
+function draw(){
+  const probs=result?result.problems:[];
+  const bad=new Set(probs.map(p=>zn(p.a)+'-'+zn(p.b)));
+  const hot=new Set(probs.flatMap(p=>[zn(p.a),zn(p.b)]));
+  let s='';
+  for(const[a,b]of GUIDES){
+    if(serving&&(a===1||b===1))continue;
+    const[x1,y1]=pos[a],[x2,y2]=pos[b];
+    s+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" class="${bad.has(a+'-'+b)?'no':'ok'}"/>`;
+  }
+  for(const z of Z){
+    const[x,d]=pos[z], r=nameIn(z);
+    const c=['p',hot.has(z)?'hot':'',serving&&z===1?'ex':'',r==='S'?'set':''].join(' ');
+    s+=`<g data-z="${z}" class="${c}" transform="translate(${x.toFixed(2)} ${d.toFixed(2)})"><circle r=".58"/><text class="r" y=".15">${esc(r)}</text><text class="z" x=".5" y="-.5">Z${z}</text></g>`;
+  }
+  layer.innerHTML=s;
+
+  const b=$('badge');
+  b.className='badge';
+  if(checkErr){
+    b.textContent='No answer';b.classList.add('down');
+    $('count').textContent='Haskell server problem';
+    $('why').innerHTML=`<li class="err">${esc(checkErr)}</li>`;
+  }else if(!result){
+    b.textContent='…';b.classList.add('wait');
+    $('count').textContent='Asking Haskell…';
+    $('why').innerHTML='';
+  }else{
+    const n=result.problems.length;
+    b.textContent=result.legal?'Legal':'Overlap';
+    b.classList.toggle('bad',!result.legal);
+    $('count').textContent=n?`${n} fault${n>1?'s':''}`:(result.serving?'Server is exempt':'All pairs in order');
+    $('why').innerHTML=n
+      ?result.problems.map(p=>`<li>${who(p.a)} must be ${p.kind==='front'?'closer to the net than':'left of'} ${who(p.b)}</li>`).join('')
+      :`<li>Every front–back and left–right pair is in order.</li>`;
+  }
+  // Compact verdict pinned to the court, shown on narrow screens while dragging
+  const chip=$('chip');
+  chip.textContent=b.textContent;
+  chip.className='chip '+['bad','down','wait'].filter(k=>b.classList.contains(k)).join(' ');
+  if(rotErr&&!checkErr)$('why').innerHTML+=`<li class="err">Rotate failed. ${esc(rotErr)}</li>`;
+  $('rotno').textContent=`After ${rot} side-out${rot===1?'':'s'} · setter in Z${zoneOf('S')}`;
+
+  // GHCi panel: the real responses, printed the way GHCi would show them.
+  const show='['+players.map(([n,z])=>`(${esc(JSON.stringify(n))},${esc(z)})`).join(',')+']';
+  let g=`<span class="q">ghci&gt;</span> rotateTimes ${rot} lineup\n`+
+        (rotErr?`<span class="e">*** ${esc(rotErr)}</span>`:`<span class="g">${show}</span>`);
+  const sv=(result?result.serving:serving)?'True':'False';
+  g+=`\n<span class="q">ghci&gt;</span> problems ${sv} spots\n`;
+  if(checkErr) g+=`<span class="e">*** ${esc(checkErr)}</span>`;
+  else if(!result) g+=`<span class="q">…</span>`;
+  else{
+    const cls=result.legal?'g':'e';
+    g+=`<span class="${cls}">[${result.messages.map(m=>esc(JSON.stringify(m))).join(',')}]</span>`+
+       `\n<span class="q">ghci&gt;</span> isLegal ${sv} spots\n<span class="${cls}">${result.legal?'True':'False'}</span>`;
+  }
+  $('ghci').innerHTML=g;
+}
+
+// ---- Controls ----
+function resetSpots(){for(const z of Z)pos[z]=[...SPOT[z]];if(serving)pos[1]=[...SERVE];}
+function setMode(sv){
+  serving=sv;$('serv').setAttribute('aria-pressed',sv);$('recv').setAttribute('aria-pressed',!sv);
+}
+$('rot').onclick=()=>rotateTo(wantRot+1);
+$('back').onclick=()=>rotateTo(wantRot-1);
+$('reset').onclick=()=>{resetSpots();draw();requestCheck();};
+$('serv').onclick=()=>{setMode(true);pos[1]=[...SERVE];draw();requestCheck();};
+$('recv').onclick=()=>{setMode(false);pos[1]=[...SPOT[1]];draw();requestCheck();};
+document.querySelectorAll('[data-p]').forEach(btn=>btn.onclick=()=>{
+  setMode(false);
+  const p=PRESETS[btn.dataset.p];for(const z of Z)pos[z]=[...p[z]];
+  draw();requestCheck();
+});
+
+// ---- Dragging ----
+let drag=null;
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+function pt(e){return new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse());}
+svg.addEventListener('pointerdown',e=>{
+  const g=e.target.closest('[data-z]');if(!g)return;
+  drag=+g.dataset.z;svg.setPointerCapture(e.pointerId);e.preventDefault();
+});
+svg.addEventListener('pointermove',e=>{
+  if(drag===null)return;const p=pt(e);
+  pos[drag]=[clamp(p.x,-1,10),clamp(p.y,.45,10.9)];
+  draw();requestCheck();
+});
+const end=()=>{drag=null;};
+svg.addEventListener('pointerup',end);svg.addEventListener('pointercancel',end);
+
+// ---- Source panel: src/Rotation.hs, straight from the server ----
+function highlight(src){
+  const KW=/\b(module|where|data|deriving|type|case|of)\b/g;
+  return src.split('\n').map(line=>{
+    const i=line.indexOf('--');
+    const code=i<0?line:line.slice(0,i), com=i<0?'':line.slice(i);
+    return esc(code).replace(KW,'<span class="k">$1</span>')+(com?`<span class="c">${esc(com)}</span>`:'');
+  }).join('\n');
+}
+fetch('/api/source')
+  .then(r=>{if(!r.ok)throw new Error(r.status);return r.text();})
+  .then(t=>{$('hs').innerHTML='<code>'+highlight(t)+'</code>';})
+  .catch(()=>{$('hs').innerHTML='<code>-- Could not load src/Rotation.hs from the server.</code>';});
+
+$('copy').onclick=async()=>{
+  try{await navigator.clipboard.writeText($('hs').textContent);$('copy').textContent='Copied';}
+  catch(err){$('copy').textContent='Select and copy';}
+  setTimeout(()=>{$('copy').textContent='Copy';},1600);
+};
+
+resetSpots();draw();rotateTo(0);
+}
+</script>
+</body>
+</html>
