@@ -5,6 +5,35 @@ formation is legal at the moment of serve. The rules live in one small,
 beginner-style Haskell module (`src/Rotation.hs`). A Scotty server runs that
 module for every rotate and every check, and the page only draws the results.
 
+![The court in the default 5-1 receive formation, marked Legal, with the GHCi panel showing rotateTimes, problems and isLegal](docs/screenshots/desktop-legal.png)
+
+## Screenshots
+
+All taken from the running app (`cabal run`). Every verdict, fault and GHCi line
+comes from the Haskell server.
+
+**Illegal stack preset.** The server returns two faults. The four players involved
+get red rings, and the GHCi panel prints exactly what `problems False spots` gives.
+
+![Illegal stack preset: Overlap badge, two faults listed, the four players involved ringed in red](docs/screenshots/desktop-overlap.png)
+
+**Serving, after one rotation.** OH1 has rotated into Z1 and stands behind the
+end line to serve. The server is exempt, so its guide lines are hidden and the
+formation is legal.
+
+![Serving after one side-out: the server behind the end line with a dashed ring, marked Legal with "Server is exempt"](docs/screenshots/desktop-serving.png)
+
+<table>
+<tr>
+<td width="38%"><img src="docs/screenshots/mobile-overlap.png" alt="Phone layout: the court stacked above the controls, with an Overlap chip pinned to the court"></td>
+<td><strong>On a phone</strong> the layout stacks, and a verdict chip is pinned to the
+court so you can see the result while dragging.<br><br>
+<strong>The source panel</strong> below the court is <code>src/Rotation.hs</code>,
+served live from <code>GET /api/source</code>, so it never goes out of date.
+<img src="docs/screenshots/source-panel.png" alt="The module behind it: Rotation.hs with syntax highlighting and a Copy button"></td>
+</tr>
+</table>
+
 ```
 volleyball-rotation/
   volleyball-rotation.cabal
@@ -12,6 +41,7 @@ volleyball-rotation/
   app/Main.hs            -- Scotty server + JSON conversion
   static/index.html      -- the court (vanilla HTML/CSS/JS, no build step)
   test/Spec.hs           -- hspec + hspec-wai tests
+  docs/screenshots/      -- the images in this README
 ```
 
 ## Install
