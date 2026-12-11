@@ -37,8 +37,7 @@ based on the `#171721` theme colour.
 - Faults: Mercury has no red in its palette, so a soft coral `#F0626A` is added.
 - Buttons and the toggle are pills (radius 999px). Primary is `#5266EB`; secondary
   is a 1px translucent border on dark backgrounds.
-- Source section: `#FBFCFD` background, `#F4F5F9` card, `#E2E3ED` border,
-  keywords in `#5266EB`.
+- The page is the court and controls only; the GHCi panel and source listing were removed.
 
 ## Polish pass (impeccable)
 

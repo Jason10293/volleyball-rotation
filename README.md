@@ -5,15 +5,15 @@ formation is legal at the moment of serve. The rules live in one small,
 beginner-style Haskell module (`src/Rotation.hs`). A Scotty server runs that
 module for every rotate and every check, and the page only draws the results.
 
-![The court in the default 5-1 receive formation, marked Legal, with the GHCi panel showing rotateTimes, problems and isLegal](docs/screenshots/desktop-legal.png)
+![The court in the default 5-1 receive formation, marked Legal, next to the rotate, serving and preset controls](docs/screenshots/desktop-legal.png)
 
 ## Screenshots
 
-All taken from the running app (`cabal run`). Every verdict, fault and GHCi line
+All taken from the running app (`cabal run`). Every verdict and fault
 comes from the Haskell server.
 
 **Illegal stack preset.** The server returns two faults. The four players involved
-get red rings, and the GHCi panel prints exactly what `problems False spots` gives.
+get red rings, and each fault is listed by player name.
 
 ![Illegal stack preset: Overlap badge, two faults listed, the four players involved ringed in red](docs/screenshots/desktop-overlap.png)
 
@@ -21,16 +21,13 @@ get red rings, and the GHCi panel prints exactly what `problems False spots` giv
 end line to serve. The server is exempt, so its guide lines are hidden and the
 formation is legal.
 
-![Serving after one side-out: the server behind the end line with a dashed ring, marked Legal with "Server is exempt"](docs/screenshots/desktop-serving.png)
+![Serving after one side-out: the server behind the end line with a dashed ring, marked Legal](docs/screenshots/desktop-serving.png)
 
 <table>
 <tr>
 <td width="38%"><img src="docs/screenshots/mobile-overlap.png" alt="Phone layout: the court stacked above the controls, with an Overlap chip pinned to the court"></td>
 <td><strong>On a phone</strong> the layout stacks, and a verdict chip is pinned to the
-court so you can see the result while dragging.<br><br>
-<strong>The source panel</strong> below the court is <code>src/Rotation.hs</code>,
-served live from <code>GET /api/source</code>, so it never goes out of date.
-<img src="docs/screenshots/source-panel.png" alt="The module behind it: Rotation.hs with syntax highlighting and a Copy button"></td>
+court so you can see the result while dragging.</td>
 </tr>
 </table>
 
@@ -94,7 +91,7 @@ Zones are the strings `"Z1"` to `"Z6"`. Bad JSON, an unknown zone, or a
 |---|---|---|
 | `POST /api/rotate` | `{"players":[["S","Z1"],...],"times":1}` | `{"players":[["S","Z6"],...]}`. `times` can be negative (it uses `times mod 6`) and defaults to 1. |
 | `POST /api/check` | `{"serving":false,"spots":[{"zone":"Z1","across":7.5,"fromNet":6.2},...]}` | `{"legal":true,"messages":[],"problems":[]}`. `messages` is exactly what `problems` returns. Each entry in `problems` is `{"kind":"front"\|"left","a":"Z4","b":"Z3","message":"..."}`. |
-| `GET /api/source` | | the text of `src/Rotation.hs` |
+| `GET /api/source` | | the text of `src/Rotation.hs` (not used by the page) |
 | `GET /` | | the page |
 
 Try it with curl:

@@ -5,13 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Volleyball rotation checker</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 /* THEME: Mercury-inspired (see DESIGN.md). Calm fintech: near-black hero, periwinkle
    primary, pill buttons, hairline borders, no shadows, lots of air.
    COLOUR: #171721 chrome, #5266EB primary, #EDEDF3 light text, slate/ice court,
-   soft coral for faults. TYPE: Instrument Sans throughout (500 headings), JetBrains Mono for code only, JetBrains Mono.
-   LAYOUT: court left, controls and GHCi right; stacks under 860px; full Haskell source below. */
+   soft coral for faults. TYPE: Instrument Sans throughout (500 headings).
+   LAYOUT: court left, controls and verdict right; stacks under 860px. */
 :root{color-scheme:light dark;
  --bg:light-dark(#fbfcfd,#101017);--ink:light-dark(#171721,#ededf3);--mute:light-dark(#6b6e80,#9a9cb0);
  --chrome:#171721;--onchrome:#ededf3;--onchrome-mute:#a3a5b8;--hair:rgba(237,237,243,.14);
@@ -24,18 +24,18 @@ body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 "Instrument Sa
 h1,h2{font-family:"Instrument Sans",system-ui,sans-serif;font-weight:500;letter-spacing:-.025em;line-height:1.08;text-wrap:balance;margin:0}
 .band{padding:clamp(36px,5vw,80px) max(5vw,16px)}
 .wrap{max-width:1200px;margin:0 auto}
-pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere;font-family:"JetBrains Mono",monospace;font-size:.9em}
+
 button{font:inherit;cursor:pointer}
 button:focus-visible{outline:2px solid var(--primary);outline-offset:3px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
+.hero{min-height:100svh}
 .hero{background:
   radial-gradient(60% 50% at 85% 0%,rgba(82,102,235,.22),transparent 70%),
   radial-gradient(50% 45% at 10% 100%,rgba(196,216,228,.10),transparent 70%),
   var(--chrome);color:var(--onchrome)}
 .hero h1{font-size:clamp(34px,5vw,60px)}
 .lede{margin:14px 0 0;max-width:60ch;color:var(--onchrome-mute);font-size:16px}
-.lede code{color:var(--onchrome)}
 .grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:clamp(24px,3.5vw,48px);margin-top:36px;align-items:start}
 @media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
 #court{width:100%;aspect-ratio:12.2/13.4;max-height:80vh;display:block;touch-action:none;user-select:none;border-radius:14px;border:1px solid var(--hair)}
@@ -66,8 +66,6 @@ button:focus-visible{outline:2px solid var(--primary);outline-offset:3px}
 .chip.down{background:#f5d88a;color:#171721}
 @media(max-width:860px){.chip{display:block}}
 ::selection{background:rgba(82,102,235,.35);color:inherit}
-.ghci{scrollbar-color:rgba(237,237,243,.2) transparent;scrollbar-width:thin}
-#rotno{font-variant-numeric:tabular-nums}
 .seg{display:inline-flex;padding:3px;gap:2px;border:1px solid var(--hair);border-radius:999px;background:rgba(237,237,243,.04)}
 .seg button{min-height:38px;padding:6px 16px;border:0;border-radius:999px;background:transparent;color:var(--onchrome-mute);font-weight:500}
 .seg button[aria-pressed=true]{background:var(--onchrome);color:var(--chrome)}
@@ -78,28 +76,19 @@ button:focus-visible{outline:2px solid var(--primary);outline-offset:3px}
 .badge.wait{background:transparent;color:var(--onchrome-mute);border:1px dashed var(--hair)}
 .badge.down{background:#f5d88a;color:#171721}
 #why{margin:0;padding:0;list-style:none}
+#why:empty{display:none}
 #why li{padding:9px 0;border-bottom:1px solid var(--hair);font-size:14.5px}
 #why li:last-child{border-bottom:0}
 #why li.err{padding:10px 14px;border-radius:10px;background:rgba(245,216,138,.08);border:1px solid rgba(245,216,138,.5);color:var(--onchrome)}
-.ghci{background:#0f1018;color:#d4d6e4;border:1px solid var(--hair);border-radius:12px;padding:14px 16px;font:13px/1.65 "JetBrains Mono",monospace;margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
-.ghci .q{color:#8f9cf5}.ghci .e{color:#f7959a}.ghci .g{color:#a8d8c4}
 
-.src{background:var(--bg)}
-.src h2{font-size:clamp(28px,3.4vw,44px)}
-.src p{max-width:66ch;color:var(--mute)}
-.code{position:relative;background:var(--card);border:1px solid var(--line);border-radius:14px;margin-top:22px}
-.code pre{margin:0;padding:22px;font:13.5px/1.7 "JetBrains Mono",monospace}
-.code .c{color:var(--mute)}.code .k{color:var(--primary);font-weight:600}
-#copy{position:absolute;top:12px;right:12px;min-height:40px;padding:7px 16px;border-radius:999px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-weight:500}
-#copy:hover{border-color:var(--primary);color:var(--primary)}
 </style>
 </head>
 <body>
 
 <section class="band hero">
  <div class="wrap">
-  <h1>Rotation and overlap checker, in Haskell</h1>
-  <p class="lede">Drag players to set a formation, rotate the lineup, and see what <code>problems</code> returns. The rule is that at the serve, each front-row player must be closer to the net than the player behind them, and players in the same row must stay in left-to-right order.</p>
+  <h1>Volleyball rotation and overlap checker</h1>
+  <p class="lede">Drag players to set a formation, rotate the lineup, and see whether it is legal at the moment of serve. Each front-row player must be closer to the net than the player behind them, and players in the same row must stay in left-to-right order.</p>
   <div class="grid">
    <div class="courtwrap">
    <span class="chip wait" id="chip" aria-hidden="true">…</span>
@@ -135,29 +124,15 @@ button:focus-visible{outline:2px solid var(--primary);outline-offset:3px}
      <div class="seg" role="group" aria-label="Team">
       <button id="recv" aria-pressed="true">Receiving</button><button id="serv" aria-pressed="false">Serving</button>
      </div>
-     <span class="small" id="rotno"></span>
     </div>
     <div class="row">
      <span class="small">Presets:</span>
      <button class="btn" data-p="hide">Hide-the-setter receive</button>
      <button class="btn" data-p="bad">Illegal stack</button>
     </div>
-    <div class="verdict"><span class="badge wait" id="badge">…</span><span id="count" class="small"></span></div>
+    <div class="verdict"><span class="badge wait" id="badge">…</span></div>
     <ul id="why"></ul>
-    <pre class="ghci" id="ghci" aria-live="polite"></pre>
-    <p class="small" style="margin:0">Sample 5-1 lineup: S setter, OH outsides, MB middles, OPP opposite. Positions are player centres in metres. Every verdict above comes from the Haskell server.</p>
    </div>
-  </div>
- </div>
-</section>
-
-<section class="band src">
- <div class="wrap">
-  <h2>The module behind it</h2>
-  <p>Written the way you would in a first Haskell course: a player is a tuple, a lineup is a list, rotating is <code>map</code>, and the overlap check tests each pair of zones in turn with guards. The page above sends every rotate and check to a small Scotty server that runs exactly this file, <code>src/Rotation.hs</code>.</p>
-  <div class="code">
-   <button id="copy">Copy</button>
-<pre id="hs"><code>Loading src/Rotation.hs…</code></pre>
   </div>
  </div>
 </section>
@@ -242,7 +217,6 @@ async function sendCheck(){
 }
 
 // ---- Drawing ----
-function zoneOf(name){const p=players.find(p=>p[0]===name);return p?zn(p[1]):0;}
 function nameIn(z){const p=players.find(p=>zn(p[1])===z);return p?p[0]:'?';}
 function who(zs){const z=zn(zs);return `${NAMES[nameIn(z)]||nameIn(z)} (Z${z})`;}
 
@@ -267,42 +241,23 @@ function draw(){
   b.className='badge';
   if(checkErr){
     b.textContent='No answer';b.classList.add('down');
-    $('count').textContent='Haskell server problem';
     $('why').innerHTML=`<li class="err">${esc(checkErr)}</li>`;
   }else if(!result){
     b.textContent='…';b.classList.add('wait');
-    $('count').textContent='Asking Haskell…';
     $('why').innerHTML='';
   }else{
     const n=result.problems.length;
     b.textContent=result.legal?'Legal':'Overlap';
     b.classList.toggle('bad',!result.legal);
-    $('count').textContent=n?`${n} fault${n>1?'s':''}`:(result.serving?'Server is exempt':'All pairs in order');
     $('why').innerHTML=n
-      ?result.problems.map(p=>`<li>${who(p.a)} must be ${p.kind==='front'?'closer to the net than':'left of'} ${who(p.b)}</li>`).join('')
-      :`<li>Every front–back and left–right pair is in order.</li>`;
+      ?result.problems.map(p=>`<li>${who(p.a)} must be ${p.kind==='front'?'closer to the net than':'left of'} ${who(p.b)}</li>`).join(''):'';
   }
   // Compact verdict pinned to the court, shown on narrow screens while dragging
   const chip=$('chip');
   chip.textContent=b.textContent;
   chip.className='chip '+['bad','down','wait'].filter(k=>b.classList.contains(k)).join(' ');
   if(rotErr&&!checkErr)$('why').innerHTML+=`<li class="err">Rotate failed. ${esc(rotErr)}</li>`;
-  $('rotno').textContent=`After ${rot} side-out${rot===1?'':'s'} · setter in Z${zoneOf('S')}`;
 
-  // GHCi panel: the real responses, printed the way GHCi would show them.
-  const show='['+players.map(([n,z])=>`(${esc(JSON.stringify(n))},${esc(z)})`).join(',')+']';
-  let g=`<span class="q">ghci&gt;</span> rotateTimes ${rot} lineup\n`+
-        (rotErr?`<span class="e">*** ${esc(rotErr)}</span>`:`<span class="g">${show}</span>`);
-  const sv=(result?result.serving:serving)?'True':'False';
-  g+=`\n<span class="q">ghci&gt;</span> problems ${sv} spots\n`;
-  if(checkErr) g+=`<span class="e">*** ${esc(checkErr)}</span>`;
-  else if(!result) g+=`<span class="q">…</span>`;
-  else{
-    const cls=result.legal?'g':'e';
-    g+=`<span class="${cls}">[${result.messages.map(m=>esc(JSON.stringify(m))).join(',')}]</span>`+
-       `\n<span class="q">ghci&gt;</span> isLegal ${sv} spots\n<span class="${cls}">${result.legal?'True':'False'}</span>`;
-  }
-  $('ghci').innerHTML=g;
 }
 
 // ---- Controls ----
@@ -336,26 +291,6 @@ svg.addEventListener('pointermove',e=>{
 });
 const end=()=>{drag=null;};
 svg.addEventListener('pointerup',end);svg.addEventListener('pointercancel',end);
-
-// ---- Source panel: src/Rotation.hs, straight from the server ----
-function highlight(src){
-  const KW=/\b(module|where|data|deriving|type|case|of)\b/g;
-  return src.split('\n').map(line=>{
-    const i=line.indexOf('--');
-    const code=i<0?line:line.slice(0,i), com=i<0?'':line.slice(i);
-    return esc(code).replace(KW,'<span class="k">$1</span>')+(com?`<span class="c">${esc(com)}</span>`:'');
-  }).join('\n');
-}
-fetch('/api/source')
-  .then(r=>{if(!r.ok)throw new Error(r.status);return r.text();})
-  .then(t=>{$('hs').innerHTML='<code>'+highlight(t)+'</code>';})
-  .catch(()=>{$('hs').innerHTML='<code>-- Could not load src/Rotation.hs from the server.</code>';});
-
-$('copy').onclick=async()=>{
-  try{await navigator.clipboard.writeText($('hs').textContent);$('copy').textContent='Copied';}
-  catch(err){$('copy').textContent='Select and copy';}
-  setTimeout(()=>{$('copy').textContent='Copy';},1600);
-};
 
 resetSpots();draw();rotateTo(0);
 }
